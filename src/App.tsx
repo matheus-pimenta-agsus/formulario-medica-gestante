@@ -3,6 +3,51 @@ import { useState, useEffect } from "react";
 
 const TOTAL_ETAPAS = 4;
 
+const handleBaixarPDF = () => {
+  window.print();
+};
+
+const estadoInicialForm = {
+  nomeCompleto: "",
+  funcaoSecretaria: "",
+  outraFuncao: "",
+  email: "",
+  uf: "",
+  municipio: "",
+  utilizaPecEsus: "",
+  linkAcessoPec: "",
+  manifestaInteresse: "",
+  cpfGestor: "",
+  telefoneGestor: "",
+  nomeMedicaGestante: "",
+  tipoVinculoMedica: "",
+  dataInicioGestacao: "",
+  dataPrevistaParto: "",
+  cnesUbs: "",
+  ineEquipe: "",
+  populacaoCadastrada: "",
+  estruturaApoio: false,
+  recursosMateriais: false,
+  espacoAdequado: false,
+  equipamentosTecnologicos: false,
+  conexaoInternet: false,
+  equipeRetaguarda: false,
+  responsavelTecnico: false,
+  eSusPecVersion: false,
+  assinaturaDigital: false,
+  fluxosDefinidos: false,
+  equipeMinima: false,
+  localAtendimento: "",
+  compNotebook: false,
+  webcamMic: false,
+  internetMedica: false,
+  ambientePrivativoMedica: false,
+  mobiliarioErgonomico: false,
+  acessoProntuario: false,
+  certificadoDigital: false,
+  canalComunicacao: false,
+};
+
 export default function App() {
   const [etapaFormulario, setEtapaFormulario] = useState(0);
   const [enviando, setEnviando] = useState(false);
@@ -10,55 +55,12 @@ export default function App() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [progresso, setProgresso] = useState(0);
 
-  const [form, setForm] = useState({
-    // Etapa 1: Dados do Município e Gestor
-    nomeCompleto: "",
-    funcaoSecretaria: "",
-    outraFuncao: "",
-    email: "",
-    uf: "",
-    municipio: "",
-    utilizaPecEsus: "",
-    linkAcessoPec: "",
-    manifestaInteresse: "",
+  // 2. Modifique o estado inicial para usar o nosso molde limpo
+  const [form, setForm] = useState(estadoInicialForm);
 
-    // Mantidos para integridade interna
-    cpfGestor: "",
-    telefoneGestor: "",
-
-    // Etapa 2: Dados da Médica Gestante e Vinculação
-    nomeMedicaGestante: "",
-    tipoVinculoMedica: "",
-    dataInicioGestacao: "",
-    dataPrevistaParto: "",
-    cnesUbs: "",
-    ineEquipe: "",
-    populacaoCadastrada: "",
-
-    // Etapa 3: Checklist Infraestrutura Unidade (Telessaúde)
-    estruturaApoio: false,
-    recursosMateriais: false,
-    espacoAdequado: false,
-    equipamentosTecnologicos: false,
-    conexaoInternet: false,
-    equipeRetaguarda: false,
-    responsavelTecnico: false,
-    eSusPecVersion: false,
-    assinaturaDigital: false,
-    fluxosDefinidos: false,
-    equipeMinima: false,
-
-    // --- ATUALIZADO: Etapa 4 (Última Aba): Localidade e Requisitos da Médica ---
-    localAtendimento: "",
-    compNotebook: false,
-    webcamMic: false,
-    internetMedica: false,
-    ambientePrivativoMedica: false,
-    mobiliarioErgonomico: false,
-    acessoProntuario: false,
-    certificadoDigital: false,
-    canalComunicacao: false,
-  });
+  // 3. ADICIONE este novo estado logo abaixo para armazenar a lista de municípios dinâmica do IBGE
+  const [listaMunicipios, setListaMunicipios] = useState<string[]>([]);
+  const [carregandoMunicipios, setCarregandoMunicipios] = useState(false);
 
   // --- ATUALIZADO: Rótulos para exibição correta no relatório final ---
   const labelsChecklist: Record<string, string> = {
@@ -118,6 +120,35 @@ export default function App() {
       }));
     }
   }, [form.dataInicioGestacao]);
+
+  // Busca municípios do IBGE em efeito cascata baseado na UF selecionada
+  useEffect(() => {
+    if (!form.uf) {
+      setListaMunicipios([]);
+      return;
+    }
+
+    const buscarMunicipios = async () => {
+      setCarregandoMunicipios(true);
+      try {
+        const response = await fetch(
+          `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${form.uf}/municipios?orderBy=nome`
+        );
+        const dados = await response.json();
+        // Mapeia apenas o nome de cada município retornado pelo IBGE
+        const nomes = dados.map((m: any) => m.nome);
+        setListaMunicipios(nomes);
+      } catch (error) {
+        console.error("Erro ao buscar municípios do IBGE:", error);
+      } finally {
+        setCarregandoMunicipios(false);
+      }
+    };
+
+    // Limpa o município selecionado anteriormente se o usuário mudar de UF
+    setForm((prev) => ({ ...prev, municipio: "" }));
+    buscarMunicipios();
+  }, [form.uf]);
 
   const mascaraCPF = (v: any) =>
     v
@@ -572,15 +603,36 @@ export default function App() {
             )}
           </div>
 
-          <div style={{ textAlign: "center" }}>
+          <div style={{ display: "flex", justifyContent: "center", gap: "15px", flexWrap: "wrap" }}>
             <button
               onClick={() => {
-                setEnviado(false);
-                setEtapaFormulario(0);
+                setForm(estadoInicialForm); // 👈 ISSO AQUI apaga todos os dados antigos!
+                setErrors({});              // Limpa mensagens de erro antigas
+                setEnviado(false);          // Sai da tela de relatório
+                setEtapaFormulario(0);      // Volta para a etapa inicial
               }}
               style={styles.buttonPrimary}
             >
               Nova Adesão
+            </button>
+
+            <button 
+              onClick={handleBaixarPDF} 
+              style={{
+                backgroundColor: '#1a365d',
+                color: '#ffffff',
+                padding: '12px 30px',
+                border: 'none',
+                borderRadius: '10px',
+                fontSize: '16px',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px'
+              }}
+            >
+              💾 Baixar Extrato em PDF
             </button>
           </div>
         </div>
@@ -763,14 +815,27 @@ export default function App() {
       {errors.uf && <span style={styles.error}>{errors.uf}</span>}
 
       <label style={styles.label}>5. Qual o Município? *</label>
-      <input
+      <select
         style={styles.input}
-        type="text"
         name="municipio"
         value={form.municipio}
         onChange={handleChange}
-        placeholder="Digite o nome do município"
-      />
+        disabled={!form.uf || carregandoMunicipios}
+      >
+        <option value="">
+          {!form.uf 
+            ? "Selecione primeiro o Estado (UF)" 
+            : carregandoMunicipios 
+              ? "Carregando municípios..." 
+              : "Selecione o Município"
+          }
+        </option>
+        {listaMunicipios.map((mun) => (
+          <option key={mun} value={mun}>
+            {mun}
+          </option>
+        ))}
+      </select>
       {errors.municipio && <span style={styles.error}>{errors.municipio}</span>}
 
       <label style={{ ...styles.label, marginBottom: "5px" }}>

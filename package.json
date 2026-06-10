@@ -10,6 +10,8 @@
   "main": "src/index.tsx",
   "dependencies": {
     "@supabase/supabase-js": "^2.108.0",
+    "html2pdf": "^0.0.11",
+    "html2pdf.js": "^0.14.0",
     "loader-utils": "3.2.1",
     "react": "18.2.0",
     "react-dom": "18.2.0",
@@ -23,11 +25,10 @@
     "vite": "^8.0.16"
   },
   "scripts": {
-  "dev": "vite",
-  "build": "vite build",
-  "preview": "vite preview"
-},
-
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
   "browserslist": [
     ">0.2%",
     "not dead",

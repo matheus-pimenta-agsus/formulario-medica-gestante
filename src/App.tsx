@@ -1,24 +1,43 @@
 import { supabase } from "./supabaseClient";
 import { useState, useEffect } from "react";
 
-const TOTAL_ETAPAS = 4;
+// Substitua o import simples por este formato no topo do App.tsx no CodeSandbox:
+// @ts-ignore
+import html2pdf from "html2pdf.js";
+
+const TOTAL_ETAPAS = 2;
 
 const handleBaixarPDF = () => {
-  window.print();
+  // Captura o elemento do relatório
+  const elemento = document.getElementById("relatorio-conteudo");
+
+  if (!elemento) return;
+
+  // Seleciona temporariamente os botões para não saírem dentro do PDF baixado
+  const botoes = elemento.querySelector(".no-print-area") as HTMLElement;
+  if (botoes) botoes.style.display = "none";
+
+  // Configurações do PDF automático
+  const opcoes = {
+    margin: [15, 15, 15, 15], // Margens internas do documento (topo, esquerda, inferior, direita)
+    filename: `Relatorio_Adesao_${Date.now()}.pdf`,
+    image: { type: "jpeg", quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true, letterRendering: true }, // Escala 2 garante alta definição nos textos
+    jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+  };
+
+  // Executa a geração do PDF e inicia o download automático
+  html2pdf()
+    .set(opcoes)
+    .from(elemento)
+    .save()
+    .then(() => {
+      // Restaura a exibição dos botões na tela após o término do download
+      if (botoes) botoes.style.display = "flex";
+    });
 };
 
 const estadoInicialForm = {
-  nomeCompleto: "",
-  funcaoSecretaria: "",
-  outraFuncao: "",
-  email: "",
-  uf: "",
-  municipio: "",
-  utilizaPecEsus: "",
-  linkAcessoPec: "",
-  manifestaInteresse: "",
-  cpfGestor: "",
-  telefoneGestor: "",
   nomeMedicaGestante: "",
   tipoVinculoMedica: "",
   dataInicioGestacao: "",
@@ -26,6 +45,17 @@ const estadoInicialForm = {
   cnesUbs: "",
   ineEquipe: "",
   populacaoCadastrada: "",
+  utilizaPecEsus: "",
+  linkAcessoPec: "",
+  localAtendimento: "",
+  compNotebook: false,
+  webcamMic: false,
+  internetMedica: false,
+  ambientePrivativoMedica: false,
+  mobiliarioErgonomico: false,
+  acessoProntuario: false,
+  certificadoDigital: false,
+  canalComunicacao: false,
   estruturaApoio: false,
   recursosMateriais: false,
   espacoAdequado: false,
@@ -37,15 +67,6 @@ const estadoInicialForm = {
   assinaturaDigital: false,
   fluxosDefinidos: false,
   equipeMinima: false,
-  localAtendimento: "",
-  compNotebook: false,
-  webcamMic: false,
-  internetMedica: false,
-  ambientePrivativoMedica: false,
-  mobiliarioErgonomico: false,
-  acessoProntuario: false,
-  certificadoDigital: false,
-  canalComunicacao: false,
 };
 
 export default function App() {
@@ -54,16 +75,26 @@ export default function App() {
   const [enviado, setEnviado] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [progresso, setProgresso] = useState(0);
-
-  // 2. Modifique o estado inicial para usar o nosso molde limpo
   const [form, setForm] = useState(estadoInicialForm);
 
-  // 3. ADICIONE este novo estado logo abaixo para armazenar a lista de municípios dinâmica do IBGE
-  const [listaMunicipios, setListaMunicipios] = useState<string[]>([]);
-  const [carregandoMunicipios, setCarregandoMunicipios] = useState(false);
-
-  // --- ATUALIZADO: Rótulos para exibição correta no relatório final ---
+  // Mapeamento de rótulos para o Relatório Final (Atualizado para versão 5.4.36)
   const labelsChecklist: Record<string, string> = {
+    compNotebook:
+      "COMPUTADOR OU NOTEBOOK: Equipamento em perfeitas condições de uso, com processador que suporte os sistemas e navegador de internet.",
+    webcamMic:
+      "WEBCAM E MICROFONE: Câmera e microfone integrados ou externos em pleno funcionamento para chamadas de vídeo.",
+    internetMedica:
+      "CONEXÃO DE INTERNET: Acesso estável à internet com velocidade suficiente para transmissão de áudio e vídeo sem interrupções.",
+    ambientePrivativoMedica:
+      "AMBIENTE PRIVATIVO: Local silencioso, com boa iluminação e que garanta o sigilo e a privacidade durante os atendimentos.",
+    mobiliarioErgonomico:
+      "MOBILIÁRIO ERGONÔMICO: Cadeira e mesa adequadas que proporcionem conforto e ergonomia necessários para a médica gestante.",
+    acessoProntuario:
+      "ACESSO AO PRONTUÁRIO (E-SUS PEC): Instalação e garantia de acesso ao e-SUS PEC ou prontuário eletrônico utilizado pelo município.",
+    certificadoDigital:
+      "CERTIFICADO DIGITAL / ASSINATURA: Certificado digital válido para assinatura eletrônica de prescrições, laudos e atestados.",
+    canalComunicacao:
+      "TELEFONE OU CANAL DE COMUNICAÇÃO: Aparelho telefônico ou canal de comunicação ágil com a equipe de retaguarda da UBS.",
     estruturaApoio:
       "ESTRUTURA DE APOIO LOCAL: Rede de serviços de saúde disponível para dar suporte aos casos que necessitem de atendimento presencial ou encaminhamento.",
     recursosMateriais:
@@ -86,24 +117,6 @@ export default function App() {
       "FLUXOS DEFINIDOS: Estabelecimento de fluxos claros de encaminhamento para casos que exigem cuidados além da teleconsulta.",
     equipeMinima:
       "EQUIPE MÍNIMA: Equipe eSF com ausência somente do profissional médico. Composta por no mínimo: Enfermeiro, Técnico de Enfermagem e Agente(s) Comunitário(s) de Saúde.",
-
-    // Novos itens da última aba mapeados das imagens
-    compNotebook:
-      "COMPUTADOR OU NOTEBOOK: Equipamento em perfeitas condições de uso, com processador que suporte os sistemas e navegador de internet.",
-    webcamMic:
-      "WEBCAM E MICROFONE: Câmera e microfone integrados ou externos em pleno funcionamento para chamadas de vídeo.",
-    internetMedica:
-      "CONEXÃO DE INTERNET: Acesso estável à internet com velocidade suficiente para transmissão de áudio e vídeo sem interrupções.",
-    ambientePrivativoMedica:
-      "AMBIENTE PRIVATIVO: Local silencioso, com boa iluminação e que garanta o sigilo e a privacidade durante os atendimentos.",
-    mobiliarioErgonomico:
-      "MOBILIÁRIO ERGONÔMICO: Cadeira e mesa adequadas que proporcionem conforto e ergonomia necessários para a médica gestante.",
-    acessoProntuario:
-      "ACESSO AO PRONTUÁRIO (E-SUS PEC): Instalação e garantia de acesso ao e-SUS PEC ou prontuário eletrônico utilizado pelo município.",
-    certificadoDigital:
-      "CERTIFICADO DIGITAL / ASSINATURA: Certificado digital válido para assinatura eletrônica de prescrições, laudos e atestados.",
-    canalComunicacao:
-      "TELEFONE OU CANAL DE COMUNICAÇÃO: Aparelho telefônico ou canal de comunicação ágil com a equipe de retaguarda da UBS.",
   };
 
   useEffect(() => {
@@ -113,7 +126,7 @@ export default function App() {
   useEffect(() => {
     if (form.dataInicioGestacao) {
       const dataInicio = new Date(form.dataInicioGestacao);
-      dataInicio.setDate(dataInicio.getDate() + 240);
+      dataInicio.setDate(dataInicio.getDate() + 280);
       setForm((prev) => ({
         ...prev,
         dataPrevistaParto: dataInicio.toISOString().split("T")[0],
@@ -121,82 +134,16 @@ export default function App() {
     }
   }, [form.dataInicioGestacao]);
 
-  // Busca municípios do IBGE em efeito cascata baseado na UF selecionada
-  useEffect(() => {
-    if (!form.uf) {
-      setListaMunicipios([]);
-      return;
-    }
-
-    const buscarMunicipios = async () => {
-      setCarregandoMunicipios(true);
-      try {
-        const response = await fetch(
-          `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${form.uf}/municipios?orderBy=nome`
-        );
-        const dados = await response.json();
-        // Mapeia apenas o nome de cada município retornado pelo IBGE
-        const nomes = dados.map((m: any) => m.nome);
-        setListaMunicipios(nomes);
-      } catch (error) {
-        console.error("Erro ao buscar municípios do IBGE:", error);
-      } finally {
-        setCarregandoMunicipios(false);
-      }
-    };
-
-    // Limpa o município selecionado anteriormente se o usuário mudar de UF
-    setForm((prev) => ({ ...prev, municipio: "" }));
-    buscarMunicipios();
-  }, [form.uf]);
-
-  const mascaraCPF = (v: any) =>
-    v
-      .replace(/\D/g, "")
-      .substring(0, 11)
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d{1,2})$/, "$1-$2");
-
-  const mascaraTelefone = (v: any) =>
-    v
-      .replace(/\D/g, "")
-      .substring(0, 11)
-      .replace(/^(\d{2})(\d)/, "($1) $2")
-      .replace(/(\d{5})(\d)/, "$1-$2");
-
   function validarEtapa() {
     const novosErros: Record<string, string> = {};
+
     if (etapaFormulario === 0) {
-      if (!form.nomeCompleto.trim()) novosErros.nomeCompleto = "Obrigatório";
-      if (!form.uf) novosErros.uf = "Obrigatório";
-      if (!form.municipio.trim()) novosErros.municipio = "Obrigatório";
-
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!form.email.trim()) {
-        novosErros.email = "Obrigatório";
-      } else if (!emailRegex.test(form.email)) {
-        novosErros.email = "Insira um e-mail válido (ex: nome@dominio.com)";
-      }
-
-      if (!form.funcaoSecretaria) {
-        novosErros.funcaoSecretaria = "Selecione uma opção";
-      } else if (
-        form.funcaoSecretaria === "Outro" &&
-        !form.outraFuncao.trim()
-      ) {
-        novosErros.outraFuncao = "Especifique a sua função";
-      }
-
       if (!form.utilizaPecEsus) {
         novosErros.utilizaPecEsus = "Selecione uma opção";
       } else if (form.utilizaPecEsus === "Sim" && !form.linkAcessoPec.trim()) {
         novosErros.linkAcessoPec = "Insira o link de acesso";
       }
 
-      if (!form.manifestaInteresse)
-        novosErros.manifestaInteresse = "Selecione uma opção";
-    } else if (etapaFormulario === 1) {
       if (!form.nomeMedicaGestante.trim())
         novosErros.nomeMedicaGestante = "Obrigatório";
       if (!form.tipoVinculoMedica)
@@ -220,13 +167,13 @@ export default function App() {
 
       if (!form.populacaoCadastrada.trim())
         novosErros.populacaoCadastrada = "Obrigatório";
-    } else if (etapaFormulario === 3) {
-      // Validação obrigatória da localidade na última aba
+
       if (!form.localAtendimento) {
         novosErros.localAtendimento =
           "Selecione o local de realização dos atendimentos";
       }
     }
+
     setErrors(novosErros);
     return Object.keys(novosErros).length === 0;
   }
@@ -234,19 +181,13 @@ export default function App() {
   const handleChange = (e: any) => {
     const { name, value, type, checked } = e.target;
     if (type === "checkbox") setForm({ ...form, [name]: checked });
-    else if (name === "cpfGestor")
-      setForm({ ...form, [name]: mascaraCPF(value) });
-    else if (name === "telefoneGestor")
-      setForm({ ...form, [name]: mascaraTelefone(value) });
-    else if (name === "cnesUbs") {
-      const apenasNumeros = value.replace(/\D/g, "").substring(0, 7);
-      setForm({ ...form, [name]: apenasNumeros });
-    } else if (name === "ineEquipe") {
-      const apenasNumeros = value.replace(/\D/g, "").substring(0, 10);
+    else if (name === "cnesUbs" || name === "ineEquipe") {
+      const apenasNumeros = value
+        .replace(/\D/g, "")
+        .substring(0, name === "cnesUbs" ? 7 : 10);
       setForm({ ...form, [name]: apenasNumeros });
     } else if (name === "populacaoCadastrada") {
-      const apenasNumeros = value.replace(/\D/g, "");
-      setForm({ ...form, [name]: apenasNumeros });
+      setForm({ ...form, [name]: value.replace(/\D/g, "") });
     } else setForm({ ...form, [name]: value });
   };
 
@@ -260,22 +201,9 @@ export default function App() {
     if (!validarEtapa()) return;
     setEnviando(true);
 
-    // Mapeamento completo e fiel de TODOS os campos coletados no estado form
     const dadosParaSalvar = {
-      // Etapa 1
-      nomeCompleto: form.nomeCompleto,
-      funcaoSecretaria: form.funcaoSecretaria,
-      outraFuncao: form.funcaoSecretaria === "Outro" ? form.outraFuncao : null,
-      email: form.email,
-      uf: form.uf,
-      municipio: form.municipio,
       utilizaPecEsus: form.utilizaPecEsus,
       linkAcessoPec: form.utilizaPecEsus === "Sim" ? form.linkAcessoPec : null,
-      manifestaInteresse: form.manifestaInteresse,
-      cpfGestor: form.cpfGestor,
-      telefoneGestor: form.telefoneGestor,
-
-      // Etapa 2
       nomeMedicaGestante: form.nomeMedicaGestante,
       tipoVinculoMedica: form.tipoVinculoMedica,
       dataInicioGestacao: form.dataInicioGestacao,
@@ -283,8 +211,15 @@ export default function App() {
       cnesUbs: form.cnesUbs,
       ineEquipe: form.ineEquipe,
       populacaoCadastrada: form.populacaoCadastrada,
-
-      // Etapa 3
+      localAtendimento: form.localAtendimento,
+      compNotebook: form.compNotebook,
+      webcamMic: form.webcamMic,
+      internetMedica: form.internetMedica,
+      ambientePrivativoMedica: form.ambientePrivativoMedica,
+      mobiliarioErgonomico: form.mobiliarioErgonomico,
+      acessoProntuario: form.acessoProntuario,
+      certificadoDigital: form.certificadoDigital,
+      canalComunicacao: form.canalComunicacao,
       estruturaApoio: form.estruturaApoio,
       recursosMateriais: form.recursosMateriais,
       espacoAdequado: form.espacoAdequado,
@@ -296,122 +231,129 @@ export default function App() {
       assinaturaDigital: form.assinaturaDigital,
       fluxosDefinidos: form.fluxosDefinidos,
       equipeMinima: form.equipeMinima,
-
-      // Etapa 4
-      localAtendimento: form.localAtendimento,
-      compNotebook: form.compNotebook,
-      webcamMic: form.webcamMic,
-      internetMedica: form.internetMedica,
-      ambientePrivativoMedica: form.ambientePrivativoMedica,
-      mobiliarioErgonomico: form.mobiliarioErgonomico,
-      acessoProntuario: form.acessoProntuario,
-      certificadoDigital: form.certificadoDigital,
-      canalComunicacao: form.canalComunicacao
     };
 
-    // Enviando o payload completo para a tabela do Supabase
     const { error } = await supabase
       .from("adesoes_medicas")
       .insert([dadosParaSalvar]);
 
     setEnviando(false);
-
-    if (error) {
-      alert("Erro ao salvar os dados: " + error.message);
-    } else {
-      setEnviado(true);
-    }
+    if (error) alert("Erro ao salvar os dados: " + error.message);
+    else setEnviado(true);
   };
 
   const styles = {
     body: {
-      backgroundColor: "#e3ede4",
+      fontFamily: "'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+      backgroundColor: "#f0f6f9",
       minHeight: "100vh",
       padding: "40px 20px",
-      fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      boxSizing: "border-box" as const,
     },
     card: {
       backgroundColor: "#ffffff",
-      maxWidth: "850px",
-      margin: "0 auto",
-      borderRadius: "25px",
+      borderRadius: "16px",
+      boxShadow: "0 10px 30px rgba(1, 97, 133, 0.08)",
+      width: "100%",
+      maxWidth: "750px",
       padding: "40px",
-      boxShadow: "0 4px 15px rgba(0,0,0,0.05)",
+      boxSizing: "border-box" as const,
     },
-    header: { textAlign: "center" as const, marginBottom: "30px" },
-    title: { color: "#4a7c59", fontSize: "24px", marginBottom: "10px" },
+    header: {
+      marginBottom: "32px",
+      borderBottom: "2px solid #e5e5e5",
+      paddingBottom: "20px",
+    },
+    title: {
+      color: "#016185",
+      fontSize: "26px",
+      fontWeight: "700",
+      lineHeight: "1.3",
+      margin: "0 0 10px 0",
+    },
     label: {
       display: "block",
+      fontSize: "15px",
       fontWeight: "600",
+      color: "#4a4a4a",
       marginBottom: "10px",
-      color: "#333",
-      fontSize: "16px",
+      marginTop: "24px",
     },
     input: {
       width: "100%",
-      padding: "12px",
-      borderRadius: "10px",
-      border: "1px solid #ccc",
-      marginBottom: "20px",
-      boxSizing: "border-box" as const,
-      fontSize: "16px",
-    },
-    error: {
-      color: "#d93025",
-      fontSize: "14px",
-      marginTop: "-15px",
-      display: "block",
-      marginBottom: "15px",
-    },
-    buttonPrimary: {
-      backgroundColor: "#4a7c59",
-      color: "white",
-      padding: "12px 30px",
-      border: "none",
-      borderRadius: "10px",
-      cursor: "pointer",
-      fontSize: "16px",
-      fontWeight: "bold",
-    },
-    buttonSecondary: {
-      backgroundColor: "transparent",
-      color: "#666",
-      padding: "12px 30px",
-      border: "1px solid #ccc",
-      borderRadius: "10px",
-      cursor: "pointer",
-      fontSize: "16px",
-    },
-    checkboxContainer: {
-      display: "flex",
-      gap: "12px",
-      alignItems: "flex-start",
-      padding: "12px",
+      padding: "14px 16px",
+      fontSize: "15px",
+      border: "1px solid #e5e5e5",
       borderRadius: "8px",
-      border: "1px solid #eee",
-      marginBottom: "10px",
-      cursor: "pointer",
+      backgroundColor: "#f9fbfb",
+      color: "#4a4a4a",
+      outline: "none",
+      boxSizing: "border-box" as const,
     },
     radioGroup: {
       display: "flex",
       flexDirection: "column" as const,
-      gap: "14px",
+      gap: "12px",
       marginTop: "10px",
-      marginBottom: "25px",
+      marginBottom: "20px",
+    },
+    radioRowGroup: {
+      display: "flex",
+      flexDirection: "row" as const,
+      gap: "24px",
+      marginTop: "10px",
+      marginBottom: "20px",
+      flexWrap: "wrap" as const,
     },
     radioLabel: {
       display: "flex",
       alignItems: "center",
       gap: "10px",
-      cursor: "pointer",
       fontSize: "15px",
-      color: "#333",
+      color: "#4a4a4a",
+      cursor: "pointer",
     },
-    radioRowGroup: {
+    checkboxContainer: {
       display: "flex",
-      gap: "25px",
-      marginTop: "5px",
-      marginBottom: "25px",
+      alignItems: "flex-start",
+      gap: "12px",
+      padding: "12px 16px",
+      borderRadius: "8px",
+      backgroundColor: "#f9fbfb",
+      border: "1px solid #e5e5e5",
+      marginBottom: "10px",
+      cursor: "pointer",
+    },
+    buttonPrimary: {
+      backgroundColor: "#00a79d",
+      color: "#ffffff",
+      padding: "14px 32px",
+      border: "none",
+      borderRadius: "8px",
+      fontSize: "16px",
+      fontWeight: "600",
+      cursor: "pointer",
+      boxShadow: "0 4px 12px rgba(0, 167, 157, 0.2)",
+    },
+    buttonSecondary: {
+      backgroundColor: "transparent",
+      color: "#016185",
+      padding: "14px 28px",
+      border: "1px solid #016185",
+      borderRadius: "8px",
+      fontSize: "16px",
+      fontWeight: "600",
+      cursor: "pointer",
+    },
+    error: {
+      color: "#fe5558",
+      fontSize: "13px",
+      fontWeight: "500",
+      display: "block",
+      marginTop: "6px",
     },
   };
 
@@ -425,10 +367,23 @@ export default function App() {
 
     return (
       <div style={styles.body}>
-        <div style={styles.card}>
-          <div style={{ textAlign: "center", marginBottom: "30px" }}>
+        {/* REGRAS CSS ANTI-CORTE EXCLUSIVAS PARA O MOTOR RENDERIZADOR DO HTML2PDF */}
+        <style>{`
+          .pdf-avoid-break { page-break-inside: avoid !important; break-inside: avoid !important; }
+          .pdf-item-li { page-break-inside: avoid !important; break-inside: avoid !important; margin-bottom: 8px; }
+          ul { list-style-position: inside; padding-left: 5px; }
+        `}</style>
+
+        <div
+          id="relatorio-conteudo"
+          style={{ ...styles.card, maxWidth: "800px", padding: "30px" }}
+        >
+          <div
+            className="pdf-avoid-break"
+            style={{ textAlign: "center", marginBottom: "30px" }}
+          >
             <span style={{ fontSize: "50px" }}>📋</span>
-            <h1 style={{ ...styles.title, color: "#2e5a3c", fontSize: "28px" }}>
+            <h1 style={{ ...styles.title, color: "#016185", fontSize: "28px" }}>
               Relatório de Adesão à Estratégia
             </h1>
             <p style={{ color: "#666" }}>
@@ -438,6 +393,7 @@ export default function App() {
           </div>
 
           <div
+            className="pdf-avoid-break"
             style={{
               background: "#f9f9f9",
               padding: "20px",
@@ -447,7 +403,7 @@ export default function App() {
             }}
           >
             <h3
-              style={{ color: "#4a7c59", marginTop: 0, marginBottom: "15px" }}
+              style={{ color: "#016185", marginTop: 0, marginBottom: "15px" }}
             >
               Informações Gerais
             </h3>
@@ -460,43 +416,15 @@ export default function App() {
                 color: "#444",
               }}
             >
-              <div>
-                <strong>Nome Completo:</strong> {form.nomeCompleto}
-              </div>
-              <div>
-                <strong>E-mail:</strong> {form.email}
-              </div>
-              <div>
-                <strong>Município/UF:</strong> {form.municipio} -{" "}
-                {form.uf.toUpperCase()}
-              </div>
-              <div>
-                <strong>Função do Respondente:</strong>{" "}
-                {form.funcaoSecretaria === "Outro"
-                  ? form.outraFuncao
-                  : form.funcaoSecretaria}
-              </div>
-              <div>
-                <strong>Utiliza PEC E-SUS APS?</strong> {form.utilizaPecEsus}{" "}
-                {form.utilizaPecEsus === "Sim" && `(${form.linkAcessoPec})`}
-              </div>
-              <div>
-                <strong>Manifesta Interesse no Apoio?</strong>{" "}
-                {form.manifestaInteresse}
-              </div>
-
-              <div
-                style={{
-                  gridColumn: "1 / span 2",
-                  borderTop: "1px dashed #ccc",
-                  paddingTop: "10px",
-                  marginTop: "5px",
-                }}
-              >
+              <div style={{ gridColumn: "1 / span 2" }}>
                 <strong>Médica Gestante:</strong> {form.nomeMedicaGestante}
               </div>
               <div>
                 <strong>Tipo de Vínculo:</strong> {form.tipoVinculoMedica}
+              </div>
+              <div>
+                <strong>Utiliza PEC E-SUS APS?</strong> {form.utilizaPecEsus}{" "}
+                {form.utilizaPecEsus === "Sim" && `(${form.linkAcessoPec})`}
               </div>
               <div>
                 <strong>CNES da UBS:</strong> {form.cnesUbs}
@@ -524,7 +452,7 @@ export default function App() {
             </div>
           </div>
 
-          <div style={{ marginBottom: "25px" }}>
+          <div className="pdf-avoid-break" style={{ marginBottom: "25px" }}>
             <h3
               style={{
                 color: "#2e7d32",
@@ -546,15 +474,9 @@ export default function App() {
                 Nenhum item marcado disponível no momento.
               </p>
             ) : (
-              <ul
-                style={{
-                  paddingLeft: "20px",
-                  color: "#333",
-                  lineHeight: "1.6",
-                }}
-              >
+              <ul style={{ color: "#333", lineHeight: "1.6" }}>
                 {marcados.map((key) => (
-                  <li key={key} style={{ marginBottom: "6px" }}>
+                  <li className="pdf-item-li" key={key}>
                     {labelsChecklist[key]}
                   </li>
                 ))}
@@ -562,10 +484,10 @@ export default function App() {
             )}
           </div>
 
-          <div style={{ marginBottom: "35px" }}>
+          <div className="pdf-avoid-break" style={{ marginBottom: "35px" }}>
             <h3
               style={{
-                color: "#c62828",
+                color: "#fe5558",
                 display: "flex",
                 alignItems: "center",
                 gap: "8px",
@@ -584,16 +506,10 @@ export default function App() {
                 Excelente! Todos os requisitos estão prontos e adequados.
               </p>
             ) : (
-              <ul
-                style={{
-                  paddingLeft: "20px",
-                  color: "#c62828",
-                  lineHeight: "1.6",
-                }}
-              >
+              <ul style={{ color: "#555", lineHeight: "1.6" }}>
                 {pendentes.map((key) => (
-                  <li key={key} style={{ marginBottom: "6px", color: "#555" }}>
-                    <span style={{ color: "#c62828", fontWeight: "bold" }}>
+                  <li className="pdf-item-li" key={key}>
+                    <span style={{ color: "#fe5558", fontWeight: "bold" }}>
                       [Pendente]
                     </span>{" "}
                     {labelsChecklist[key]}
@@ -603,33 +519,41 @@ export default function App() {
             )}
           </div>
 
-          <div style={{ display: "flex", justifyContent: "center", gap: "15px", flexWrap: "wrap" }}>
+          <div
+            className="no-print-area"
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              gap: "15px",
+              flexWrap: "wrap",
+              marginTop: "20px",
+            }}
+          >
             <button
               onClick={() => {
-                setForm(estadoInicialForm); // 👈 ISSO AQUI apaga todos os dados antigos!
-                setErrors({});              // Limpa mensagens de erro antigas
-                setEnviado(false);          // Sai da tela de relatório
-                setEtapaFormulario(0);      // Volta para a etapa inicial
+                setForm(estadoInicialForm);
+                setErrors({});
+                setEnviado(false);
+                setEtapaFormulario(0);
               }}
               style={styles.buttonPrimary}
             >
               Nova Adesão
             </button>
-
-            <button 
-              onClick={handleBaixarPDF} 
+            <button
+              onClick={handleBaixarPDF}
               style={{
-                backgroundColor: '#1a365d',
-                color: '#ffffff',
-                padding: '12px 30px',
-                border: 'none',
-                borderRadius: '10px',
-                fontSize: '16px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px'
+                backgroundColor: "#016185",
+                color: "#ffffff",
+                padding: "12px 30px",
+                border: "none",
+                borderRadius: "10px",
+                fontSize: "16px",
+                fontWeight: "bold",
+                cursor: "pointer",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
               }}
             >
               💾 Baixar Extrato em PDF
@@ -641,205 +565,21 @@ export default function App() {
   }
 
   const secoes = [
-    // ETAPA 0: Identificação e Adesão do Município
+    // ETAPA 0: Dados da Médica Gestante e Vinculação + Ambiente Remoto
     <div key="etapa0">
       <h2
         style={{
-          color: "#4a7c59",
+          color: "#00a79d",
           borderBottom: "1px solid #eee",
           paddingBottom: "10px",
           marginBottom: "20px",
         }}
       >
-        Identificação e Adesão do Município
+        Dados da Médica Gestante e Vinculação
       </h2>
 
-      <label style={styles.label}>1. Nome Completo *</label>
-      <input
-        style={styles.input}
-        type="text"
-        name="nomeCompleto"
-        value={form.nomeCompleto}
-        onChange={handleChange}
-        placeholder="Digite seu nome completo"
-      />
-      {errors.nomeCompleto && (
-        <span style={styles.error}>{errors.nomeCompleto}</span>
-      )}
-
-      <label style={{ ...styles.label, marginBottom: "5px" }}>
-        2. Função na secretaria municipal/distrital de saúde: *
-      </label>
-      <div style={styles.radioGroup}>
-        <label style={styles.radioLabel}>
-          <input
-            type="radio"
-            name="funcaoSecretaria"
-            value="Secretário(a) municipal/distrital de Saúde"
-            checked={
-              form.funcaoSecretaria ===
-              "Secretário(a) municipal/distrital de Saúde"
-            }
-            onChange={handleChange}
-            style={{ width: "18px", height: "18px" }}
-          />
-          <span>Secretário(a) municipal/distrital de Saúde</span>
-        </label>
-        <label style={styles.radioLabel}>
-          <input
-            type="radio"
-            name="funcaoSecretaria"
-            value="Diretor(a) ou Coordenador(a) da Atenção Primária à Saúde"
-            checked={
-              form.funcaoSecretaria ===
-              "Diretor(a) ou Coordenador(a) da Atenção Primária à Saúde"
-            }
-            onChange={handleChange}
-            style={{ width: "18px", height: "18px" }}
-          />
-          <span>Diretor(a) ou Coordenador(a) da Atenção Primária à Saúde</span>
-        </label>
-        <label style={styles.radioLabel}>
-          <input
-            type="radio"
-            name="funcaoSecretaria"
-            value="Outro"
-            checked={form.funcaoSecretaria === "Outro"}
-            onChange={handleChange}
-            style={{ width: "18px", height: "18px" }}
-          />
-          <span>Outro:</span>
-        </label>
-      </div>
-
-      {form.funcaoSecretaria === "Outro" && (
-        <div
-          style={{
-            marginTop: "-15px",
-            marginBottom: "25px",
-            paddingLeft: "28px",
-          }}
-        >
-          <input
-            type="text"
-            name="outraFuncao"
-            value={form.outraFuncao}
-            onChange={handleChange}
-            placeholder="Especifique sua função..."
-            style={{
-              width: "100%",
-              border: "none",
-              borderBottom: "1px solid #aaa",
-              borderRadius: "0px",
-              padding: "6px 0px",
-              fontSize: "16px",
-              outline: "none",
-              backgroundColor: "transparent",
-            }}
-          />
-          {errors.outraFuncao && (
-            <span
-              style={{
-                color: "#d93025",
-                fontSize: "14px",
-                display: "block",
-                marginTop: "5px",
-              }}
-            >
-              {errors.outraFuncao}
-            </span>
-          )}
-        </div>
-      )}
-      {errors.funcaoSecretaria && (
-        <span
-          style={{ ...styles.error, marginTop: "-15px", marginBottom: "25px" }}
-        >
-          {errors.funcaoSecretaria}
-        </span>
-      )}
-
-      <label style={styles.label}>3. E-mail *</label>
-      <input
-        style={styles.input}
-        type="email"
-        name="email"
-        value={form.email}
-        onChange={handleChange}
-        placeholder="exemplo@municipio.gov.br"
-      />
-      {errors.email && <span style={styles.error}>{errors.email}</span>}
-
-      <label style={styles.label}>4. Estado (UF) *</label>
-      <select
-        style={styles.input}
-        name="uf"
-        value={form.uf}
-        onChange={handleChange}
-      >
-        <option value="">Selecione o Estado</option>
-        {[
-          "AC",
-          "AL",
-          "AP",
-          "AM",
-          "BA",
-          "CE",
-          "DF",
-          "ES",
-          "GO",
-          "MA",
-          "MT",
-          "MS",
-          "MG",
-          "PA",
-          "PB",
-          "PR",
-          "PE",
-          "PI",
-          "RJ",
-          "RN",
-          "RS",
-          "RO",
-          "RR",
-          "SC",
-          "SP",
-          "SE",
-          "TO",
-        ].map((uf) => (
-          <option key={uf} value={uf}>
-            {uf}
-          </option>
-        ))}
-      </select>
-      {errors.uf && <span style={styles.error}>{errors.uf}</span>}
-
-      <label style={styles.label}>5. Qual o Município? *</label>
-      <select
-        style={styles.input}
-        name="municipio"
-        value={form.municipio}
-        onChange={handleChange}
-        disabled={!form.uf || carregandoMunicipios}
-      >
-        <option value="">
-          {!form.uf 
-            ? "Selecione primeiro o Estado (UF)" 
-            : carregandoMunicipios 
-              ? "Carregando municípios..." 
-              : "Selecione o Município"
-          }
-        </option>
-        {listaMunicipios.map((mun) => (
-          <option key={mun} value={mun}>
-            {mun}
-          </option>
-        ))}
-      </select>
-      {errors.municipio && <span style={styles.error}>{errors.municipio}</span>}
-
-      <label style={{ ...styles.label, marginBottom: "5px" }}>
-        6. Utiliza <em>PEC</em> E-SUS APS? *
+      <label style={{ ...styles.label, marginTop: "0px", marginBottom: "5px" }}>
+        1. Seu município utiliza <em>PEC</em> E-SUS APS? *
       </label>
       <div style={styles.radioRowGroup}>
         <label style={styles.radioLabel}>
@@ -869,7 +609,12 @@ export default function App() {
       {form.utilizaPecEsus === "Sim" && (
         <div style={{ marginTop: "-15px", marginBottom: "20px" }}>
           <label
-            style={{ ...styles.label, fontSize: "14px", fontWeight: "normal" }}
+            style={{
+              ...styles.label,
+              fontSize: "14px",
+              fontWeight: "normal",
+              marginTop: "10px",
+            }}
           >
             Insira o link de acesso *
           </label>
@@ -882,9 +627,7 @@ export default function App() {
             placeholder="https://pec.municipio.gov.br..."
           />
           {errors.linkAcessoPec && (
-            <span style={{ ...styles.error, marginTop: "-15px" }}>
-              {errors.linkAcessoPec}
-            </span>
+            <span style={styles.error}>{errors.linkAcessoPec}</span>
           )}
         </div>
       )}
@@ -896,57 +639,7 @@ export default function App() {
         </span>
       )}
 
-      <label style={{ ...styles.label, marginBottom: "5px" }}>
-        7. Você manifesta interesse em aderir ao Apoio à Adaptação ao Trabalho
-        Remoto da médica gestante na APS? *
-      </label>
-      <div style={styles.radioRowGroup}>
-        <label style={styles.radioLabel}>
-          <input
-            type="radio"
-            name="manifestaInteresse"
-            value="Sim"
-            checked={form.manifestaInteresse === "Sim"}
-            onChange={handleChange}
-            style={{ width: "18px", height: "18px" }}
-          />
-          <span>Sim</span>
-        </label>
-        <label style={styles.radioLabel}>
-          <input
-            type="radio"
-            name="manifestaInteresse"
-            value="Não"
-            checked={form.manifestaInteresse === "Não"}
-            onChange={handleChange}
-            style={{ width: "18px", height: "18px" }}
-          />
-          <span>Não</span>
-        </label>
-      </div>
-      {errors.manifestaInteresse && (
-        <span
-          style={{ ...styles.error, marginTop: "-15px", marginBottom: "25px" }}
-        >
-          {errors.manifestaInteresse}
-        </span>
-      )}
-    </div>,
-
-    // ETAPA 1: Dados da Médica Gestante e Vinculação
-    <div key="etapa1">
-      <h2
-        style={{
-          color: "#4a7c59",
-          borderBottom: "1px solid #eee",
-          paddingBottom: "10px",
-          marginBottom: "20px",
-        }}
-      >
-        Dados da Médica Gestante e Vinculação
-      </h2>
-
-      <label style={styles.label}>1. Nome completo da médica Gestante *</label>
+      <label style={styles.label}>2. Nome completo da médica Gestante *</label>
       <input
         style={styles.input}
         type="text"
@@ -960,7 +653,7 @@ export default function App() {
       )}
 
       <label style={{ ...styles.label, marginBottom: "5px" }}>
-        2. Tipo de vínculo *
+        3. Tipo de vínculo *
       </label>
       <div style={styles.radioGroup}>
         <label style={styles.radioLabel}>
@@ -1000,20 +693,6 @@ export default function App() {
           />
           <span>Programa de Provimento - Mais Médicos</span>
         </label>
-        <label style={styles.radioLabel}>
-          <input
-            type="radio"
-            name="tipoVinculoMedica"
-            value="Programa de Provimento - Médicos pelo Brasil"
-            checked={
-              form.tipoVinculoMedica ===
-              "Programa de Provimento - Médicos pelo Brasil"
-            }
-            onChange={handleChange}
-            style={{ width: "18px", height: "18px" }}
-          />
-          <span>Programa de Provimento - Médicos pelo Brasil</span>
-        </label>
       </div>
       {errors.tipoVinculoMedica && (
         <span
@@ -1023,7 +702,7 @@ export default function App() {
         </span>
       )}
 
-      <label style={styles.label}>3. Data do início da gestação *</label>
+      <label style={styles.label}>4. Data do início da gestação *</label>
       <input
         style={styles.input}
         type="date"
@@ -1036,7 +715,7 @@ export default function App() {
       )}
 
       <label style={styles.label}>
-        4. Data de Previsão de Encerramento da Gestação (Cálculo Automático)
+        5. Data de Previsão de Encerramento da Gestação (Cálculo Automático)
       </label>
       <input
         type="date"
@@ -1051,7 +730,7 @@ export default function App() {
       />
 
       <label style={styles.label}>
-        5. Cadastro Nacional de Estabelecimento de Saúde (CNES) *
+        6. Cadastro Nacional de Estabelecimento de Saúde (CNES) *
       </label>
       <input
         style={styles.input}
@@ -1064,7 +743,7 @@ export default function App() {
       {errors.cnesUbs && <span style={styles.error}>{errors.cnesUbs}</span>}
 
       <label style={styles.label}>
-        6. Identificador Nacional de Equipe (INE) *
+        7. Identificador Nacional de Equipe (INE) *
       </label>
       <input
         style={styles.input}
@@ -1077,7 +756,7 @@ export default function App() {
       {errors.ineEquipe && <span style={styles.error}>{errors.ineEquipe}</span>}
 
       <label style={styles.label}>
-        7. Quantidade de pessoas vinculadas à Equipe de Saúde da Família
+        8. Quantidade de pessoas vinculadas à Equipe de Saúde da Família
         (população cadastrada) *
       </label>
       <input
@@ -1091,146 +770,21 @@ export default function App() {
       {errors.populacaoCadastrada && (
         <span style={styles.error}>{errors.populacaoCadastrada}</span>
       )}
-    </div>,
 
-    // ETAPA 2: Infraestrutura da Unidade (Telessaúde)
-    <div key="etapa2">
-      <h2
+      <h3
         style={{
-          color: "#4a7c59",
+          color: "#00a79d",
           borderBottom: "1px solid #eee",
           paddingBottom: "10px",
-          marginBottom: "15px",
-        }}
-      >
-        Requisitos e Infraestrutura para Telessaúde
-      </h2>
-      <p style={{ color: "#666", marginBottom: "20px", fontSize: "15px" }}>
-        Por favor, selecione os requisitos técnicos e operacionais disponíveis
-        na unidade:
-      </p>
-
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        {[
-          {
-            id: "estruturaApoio",
-            titulo: "ESTRUTURA DE APOIO LOCAL",
-            desc: "Rede de serviços de saúde disponível para dar suporte aos casos que necessitem de atendimento presencial ou encaminhamento.",
-          },
-          {
-            id: "recursosMateriais",
-            titulo: "RECURSOS MATERIAIS E INSUMOS MÉDICOS",
-            desc: "Equipamentos suficientes para acolhimento e triagem de pacientes pela equipe de enfermagem, conforme previsto pela PNAB.",
-          },
-          {
-            id: "espacoAdequado",
-            titulo: "ESPAÇO ADEQUADO",
-            desc: "Sala ou área na UBS que garanta privacidade e sigilo de informações durante as teleconsultas médicas, preferencialmente o consultório médico.",
-          },
-          {
-            id: "equipamentosTecnologicos",
-            titulo: "EQUIPAMENTOS TECNOLÓGICOS",
-            desc: "01 computador com capacidade de transmissão de áudio e vídeo, 01 impressora, 01 telefone fixo e 01 aparelho móvel com conexão internet para chamadas de áudio e vídeo.",
-          },
-          {
-            id: "conexaoInternet",
-            titulo: "CONEXÃO DE INTERNET",
-            desc: "Acesso a internet fixa ou via satélite com velocidade mínima de 30 Mbps e sem limite de dados.",
-          },
-          {
-            id: "equipeRetaguarda",
-            titulo: "EQUIPE DE RETAGUARDA",
-            desc: "Existência de uma segunda eSF completa no município para apoio à equipe em atendimento médico remoto, caso necessário.",
-          },
-          {
-            id: "responsavelTecnico",
-            titulo: "RESPONSÁVEL TÉCNICO",
-            desc: "Presença de um responsável técnico ou gerente de unidade, vinculado à eSF que receberá o projeto.",
-          },
-          {
-            id: "eSusPecVersion",
-            titulo: "E-SUS PEC APS",
-            desc: "Utilização da versão 5.3.17 ou superior do e-SUS PEC APS.",
-          },
-          {
-            id: "assinaturaDigital",
-            titulo: "ACEITAÇÃO DE ASSINATURA DIGITAL",
-            desc: "Por parte de outros setores e serviços vinculados á Secretaria Municipal de Saúde.",
-          },
-          {
-            id: "fluxosDefinidos",
-            titulo: "FLUXOS DEFINIDOS",
-            desc: "Estabelecimento de fluxos claros de encaminhamento para casos que exigem cuidados além da teleconsulta.",
-          },
-          {
-            id: "equipeMinima",
-            titulo: "EQUIPE MÍNIMA",
-            desc: "Equipe eSF com ausência somente do profissional médico. Composta por no mínimo: Enfermeiro, Técnico de Enfermagem e Agente(s) Comunitário(s) de Saúde.",
-          },
-        ].map((item) => (
-          <label key={item.id} style={styles.checkboxContainer}>
-            <input
-              type="checkbox"
-              name={item.id}
-              checked={(form as any)[item.id]}
-              onChange={handleChange}
-              style={{ marginTop: "4px" }}
-            />
-            <span
-              style={{ fontSize: "15px", lineHeight: "1.4", color: "#333" }}
-            >
-              <strong style={{ color: "#2e5a3c" }}>{item.titulo}:</strong>{" "}
-              {item.desc}
-            </span>
-          </label>
-        ))}
-      </div>
-
-      <div
-        style={{
-          backgroundColor: "#fff3cd",
-          color: "#856404",
-          border: "1px solid #ffeeba",
-          padding: "16px",
-          borderRadius: "10px",
-          marginTop: "25px",
-          display: "flex",
-          alignItems: "center",
-          gap: "12px",
-          boxShadow: "0 2px 4px rgba(0,0,0,0.02)",
-        }}
-      >
-        <span style={{ fontSize: "22px", lineHeight: "1" }}>⚠️</span>
-        <p
-          style={{
-            margin: 0,
-            fontSize: "14px",
-            fontWeight: "500",
-            lineHeight: "1.4",
-          }}
-        >
-          Todos os requisitos acima são necessários para garantir a qualidade e
-          efetividade do serviço de telessaúde.
-        </p>
-      </div>
-    </div>,
-
-    // --- MODIFICADO: ETAPA 3 (ÚLTIMA ABA): Localidade e Requisitos da Médica ---
-    <div key="etapa3">
-      <h2
-        style={{
-          color: "#4a7c59",
-          borderBottom: "1px solid #eee",
-          paddingBottom: "10px",
-          marginBottom: "15px",
+          marginTop: "40px",
+          marginBottom: "20px",
         }}
       >
         Infraestrutura para Médica (Ambiente Remoto)
-      </h2>
+      </h3>
 
-      {/* 📍 Seção 1: Pergunta sobre Localidade */}
       <label style={styles.label}>
-        1. Onde serão realizados os atendimentos remotos pela médica gestante? *
+        9. Onde serão realizados os atendimentos remotos pela médica gestante? *
       </label>
       <div style={styles.radioGroup}>
         <label style={styles.radioLabel}>
@@ -1285,14 +839,12 @@ export default function App() {
         </span>
       )}
 
-      {/* 📋 Seção 2: Checklist baseado nas imagens */}
       <label
         style={{ ...styles.label, marginTop: "20px", marginBottom: "15px" }}
       >
-        2. Selecione as condições asseguradas para o local físico onde a médica
+        10. Selecione as condições asseguradas para o local físico onde a médica
         executará o trabalho:
       </label>
-
       <div style={{ display: "flex", flexDirection: "column" }}>
         {[
           {
@@ -1347,11 +899,130 @@ export default function App() {
             <span
               style={{ fontSize: "15px", lineHeight: "1.4", color: "#333" }}
             >
-              <strong style={{ color: "#2e5a3c" }}>{item.titulo}:</strong>{" "}
+              <strong style={{ color: "#016185" }}>{item.titulo}:</strong>{" "}
               {item.desc}
             </span>
           </label>
         ))}
+      </div>
+    </div>,
+
+    // ETAPA 1: Requisitos e Infraestrutura na Unidade de Saúde (UBS)
+    <div key="etapa1">
+      <h2
+        style={{
+          color: "#00a79d",
+          borderBottom: "1px solid #eee",
+          paddingBottom: "10px",
+          marginBottom: "15px",
+        }}
+      >
+        Requisitos e Infraestrutura na Unidade de Saúde (UBS)
+      </h2>
+      <p style={{ color: "#666", marginBottom: "20px", fontSize: "15px" }}>
+        Por favor, selecione os requisitos técnicos e operacionais disponíveis
+        na unidade:
+      </p>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        {[
+          {
+            id: "estruturaApoio",
+            titulo: "ESTRUTURA DE APOIO LOCAL",
+            desc: "Rede de serviços de saúde disponível para dar suporte aos casos que necessitem de atendimento presencial ou encaminhamento.",
+          },
+          {
+            id: "recursosMateriais",
+            titulo: "RECURSOS MATERIAIS E INSUMOS MÉDICOS",
+            desc: "Equipamentos suficientes para acolhimento e triagem de pacientes pela equipe de enfermagem, conforme previsto pela PNAB.",
+          },
+          {
+            id: "espacoAdequado",
+            titulo: "ESPAÇO ADEQUADO",
+            desc: "Sala ou área na UBS que garanta privacidade e sigilo de informações durante as teleconsultas médicas, preferencialmente o consultório médico.",
+          },
+          {
+            id: "equipamentosTecnologicos",
+            titulo: "EQUIPAMENTOS TECNOLÓGICOS",
+            desc: "01 computador com capacidade de transmissão de áudio e vídeo, 01 impressora, 01 telefone fixo e 01 aparelho móvel com conexão internet para chamadas de áudio e vídeo.",
+          },
+          {
+            id: "conexaoInternet",
+            titulo: "CONEXÃO DE INTERNET",
+            desc: "Acesso a internet fixa ou via satélite com velocidade mínima de 30 Mbps e sem limite de dados.",
+          },
+          {
+            id: "equipeRetaguarda",
+            titulo: "EQUIPE DE RETAGUARDA",
+            desc: "Existência de uma segunda eSF completa no município para apoio à equipe em atendimento médico remoto, caso necessário.",
+          },
+          {
+            id: "responsavelTecnico",
+            titulo: "RESPONSÁVEL TÉCNICO",
+            desc: "Presença de um responsável técnico ou gerente de unidade, vinculado à eSF que receberá o projeto.",
+          },
+          {
+            id: "eSusPecVersion",
+            titulo: "E-SUS PEC APS",
+            desc: "Utilização da versão 5.4.36 ou superior do e-SUS PEC APS.",
+          },
+          {
+            id: "assinaturaDigital",
+            titulo: "ACEITAÇÃO DE ASSINATURA DIGITAL",
+            desc: "Por parte de outros setores e serviços vinculados á Secretaria Municipal de Saúde.",
+          },
+          {
+            id: "fluxosDefinidos",
+            titulo: "FLUXOS DEFINIDOS",
+            desc: "Estabelecimento de fluxos claros de encaminhamento para casos que exigem cuidados além da teleconsulta.",
+          },
+          {
+            id: "equipeMinima",
+            titulo: "EQUIPE MÍNIMA",
+            desc: "Equipe eSF com ausência somente do profissional médico. Composta por no mínimo: Enfermeiro, Técnico de Enfermagem e Agente(s) Comunitário(s) de Saúde.",
+          },
+        ].map((item) => (
+          <label key={item.id} style={styles.checkboxContainer}>
+            <input
+              type="checkbox"
+              name={item.id}
+              checked={(form as any)[item.id]}
+              onChange={handleChange}
+              style={{ marginTop: "4px" }}
+            />
+            <span
+              style={{ fontSize: "15px", lineHeight: "1.4", color: "#333" }}
+            >
+              <strong style={{ color: "#016185" }}>{item.titulo}:</strong>{" "}
+              {item.desc}
+            </span>
+          </label>
+        ))}
+      </div>
+      <div
+        style={{
+          backgroundColor: "#fff3cd",
+          color: "#856404",
+          border: "1px solid #ffeeba",
+          padding: "16px",
+          borderRadius: "10px",
+          marginTop: "25px",
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+        }}
+      >
+        <span style={{ fontSize: "22px", lineHeight: "1" }}>⚠️</span>
+        <p
+          style={{
+            margin: 0,
+            fontSize: "14px",
+            fontWeight: "500",
+            lineHeight: "1.4",
+          }}
+        >
+          Todos os requisitos acima são necessários para garantir a qualidade e
+          efetividade do serviço de telessaúde.
+        </p>
       </div>
     </div>,
   ];
@@ -1368,8 +1039,8 @@ export default function App() {
             Formulário de Manifestação de Interesse na Estratégia de Adaptação
           </p>
         </div>
-
         <div
+          className="no-print"
           style={{
             backgroundColor: "#f0f0f0",
             height: "6px",
@@ -1380,17 +1051,16 @@ export default function App() {
           <div
             style={{
               width: `${progresso}%`,
-              backgroundColor: "#4a7c59",
+              backgroundColor: "#00a79d",
               height: "100%",
               borderRadius: "3px",
               transition: "0.3s",
             }}
           />
         </div>
-
         {secoes[etapaFormulario]}
-
         <div
+          className="no-print"
           style={{
             display: "flex",
             justifyContent: "space-between",
@@ -1407,6 +1077,7 @@ export default function App() {
             onClick={
               etapaFormulario === TOTAL_ETAPAS - 1 ? handleSubmit : avancar
             }
+            disabled={enviando}
           >
             {etapaFormulario === TOTAL_ETAPAS - 1
               ? enviando

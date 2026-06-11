@@ -348,12 +348,38 @@ export default function App() {
       fontWeight: "600",
       cursor: "pointer",
     },
+
     error: {
       color: "#fe5558",
       fontSize: "13px",
       fontWeight: "500",
       display: "block",
       marginTop: "6px",
+    },
+
+    logoContainer: {
+    display: "flex",
+    justifyContent: "space-between", // Coloca uma logo na esquerda e outra na direita
+    alignItems: "center",
+    // --- MODIFICADO: Trocamos margem inferior por margem superior para espaçamento correto no fim do card ---
+    marginTop: "30px", // Espaço acima das logos
+    marginBottom: "10px", // Pequeno espaço final
+    gap: "20px",
+    padding: "0 10px",
+    },
+  
+  // --- ADICIONADO: Novo estilo específico para a logo do AGSUS ---
+  logoAgsus: {
+    maxHeight: "60px", // Mantém o tamanho original
+    width: "auto",
+    objectFit: "contain" as const,
+    },
+  
+  // --- ADICIONADO: Novo estilo específico e maior para a logo do SUS/MS ---
+  logoSus: {
+    maxHeight: "130px", // --- MODIFICADO: Aumentamos o tamanho de 60px para 100px ---
+    width: "auto",
+    objectFit: "contain" as const,
     },
   };
 
@@ -558,6 +584,10 @@ export default function App() {
             >
               💾 Baixar Extrato em PDF
             </button>
+          </div>
+          <div style={styles.logoContainer}>
+            <img src="/logo_agsus.png" alt="Logo AGSUS" style={styles.logoAgsus} />
+            <img src="/logo_sus_ms.png" alt="Logo SUS Ministério da Saúde" style={styles.logoSus} />
           </div>
         </div>
       </div>
@@ -1085,6 +1115,10 @@ export default function App() {
                 : "Finalizar e Ver Relatório"
               : "Próxima"}
           </button>
+        </div>
+        <div style={styles.logoContainer}>
+          <img src="/logo_agsus.png" alt="Logo AGSUS" style={styles.logoAgsus} />
+          <img src="/logo_sus_ms.png" alt="Logo SUS Ministério da Saúde" style={styles.logoSus} />
         </div>
       </div>
     </div>
